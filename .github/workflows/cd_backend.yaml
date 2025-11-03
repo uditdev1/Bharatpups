@@ -1,0 +1,54 @@
+name: Deploy the Bharatpups backend
+
+on:
+  push:
+    branches: 
+      - main
+      - preprod
+
+jobs:
+  build: 
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v2
+
+      - name: Docker login
+        uses: docker/login-action@v2
+        with: 
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Build and push Docker image for preprod
+      - name: Build and push (preprod)
+        if: github.ref == 'refs/heads/preprod'
+        uses: docker/build-push-action@v4
+        with:
+          context: ./api
+          file: ./api/Dockerfile
+          push: true
+          tags: |
+            uditdev1/bharatpups-api:preprod
+            uditdev1/bharatpups-api:${{ github.sha }}
+
+      # Build and push Docker image for main
+      - name: Build and push (main)
+        if: github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@v4
+        with:
+          context: ./api
+          file: ./api/Dockerfile
+          push: true
+          tags: |
+            uditdev1/bharatpups-api:latest
+            uditdev1/bharatpups-api:${{ github.sha }}
+
+      # Trigger Render deploy hook for preprod
+      - name: Trigger redeploy on Render (preprod)
+        if: github.ref == 'refs/heads/preprod'
+        run: curl -X POST ${{ secrets.RENDER_DEPLOY_HOOK_PREPROD }}
+
+      # Trigger Render deploy hook for main
+      - name: Trigger redeploy on Render (main)
+        if: github.ref == 'refs/heads/main'
+        run: curl -X POST ${{ secrets.RENDER_DEPLOY_HOOK }}
